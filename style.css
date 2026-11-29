@@ -22,4 +22,52 @@ canvas {
     display: block;
     width: 100%;
     height: 100%;
+    touch-action: none;
+}
+
+#touch-controls {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+}
+
+#joystick {
+    position: absolute;
+    left: 35px;
+    bottom: 35px;
+
+    width: 130px;
+    height: 130px;
+
+    border: 2px solid #ffffff66;
+    border-radius: 50%;
+    background: #ffffff22;
+
+    pointer-events: auto;
+    touch-action: none;
+}
+
+#joystick-thumb {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+
+    width: 55px;
+    height: 55px;
+
+    border-radius: 50%;
+    background: #ffffff88;
+
+    transform: translate(-50%, -50%);
+}
+
+#touch-controls {
+    display: none;
+}
+
+@media (pointer: coarse) {
+    #touch-controls {
+        display: block;
+    }
 }

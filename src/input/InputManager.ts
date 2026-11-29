@@ -5,7 +5,21 @@ export class InputManager {
     public mouseX: number = 0
     public mouseY: number = 0
 
-    constructor(private canvas: HTMLCanvasElement) {
+    private touchX = 0
+    private touchY = 0
+
+    private touchId: number | null = null
+    private touchOrigin = {x: 0, y: 0}
+
+    private joystick: HTMLElement
+    private joystickThumb: HTMLElement
+
+    private readonly joystickRadius = 55
+
+    constructor(private canvas: HTMLCanvasElement, joystick: HTMLElement, joystickThumb: HTMLElement) {
+        this.joystick = joystick
+        this.joystickThumb = joystickThumb
+
         window.addEventListener('keydown', this.onKeyDown)
         window.addEventListener('keyup', this.onKeyUp)
         window.addEventListener('blur', this.onBlur)
@@ -13,6 +27,11 @@ export class InputManager {
         canvas.addEventListener('mousedown', this.onMouseDown)
         window.addEventListener('mouseup', this.onMouseUp)
         document.addEventListener('mousemove', this.onMouseMove)
+
+        this.joystick.addEventListener('pointerdown', this.onTouchStart)
+        window.addEventListener('pointermove', this.onTouchMove)
+        window.addEventListener('pointerup', this.onTouchEnd)
+        window.addEventListener('pointercancel', this.onTouchEnd)
     }
 
     private onKeyDown = (event: KeyboardEvent): void => {
@@ -61,6 +80,67 @@ export class InputManager {
         return delta
     }
 
+    private onTouchStart = (event: PointerEvent): void => {
+        if(this.touchId !== null) return
+        event.preventDefault()
+
+        this.touchId = event.pointerId
+
+        this.joystick.setPointerCapture(event.pointerId)
+
+        const rect = this.joystick.getBoundingClientRect()
+
+        this.touchOrigin = {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2
+        }
+
+        this.updateTouch(event)
+    }
+
+    private onTouchMove = (event: PointerEvent): void => {
+        if(event.pointerId !== this.touchId) return
+
+        this.updateTouch(event)
+    }
+
+    private updateTouch(event: PointerEvent): void {
+        let dx = event.clientX - this.touchOrigin.x
+        let dy = event.clientY - this.touchOrigin.y
+
+        const distance = Math.sqrt(dx * dx + dy * dy)
+
+        if(distance > this.joystickRadius) {
+            const scale = this.joystickRadius / distance
+            dx *= scale
+            dy *= scale
+        }
+
+        this.touchX = dx / this.joystickRadius
+        this.touchY = dy / this.joystickRadius
+
+        this.joystickThumb.style.left = `${50 + (dx / this.joystickRadius) * 50}%`
+        this.joystickThumb.style.top = `${50 + (dy / this.joystickRadius) * 50}%`
+    }
+
+    private onTouchEnd = (event: PointerEvent): void => {
+        if(event.pointerId !== this.touchId) return
+
+        this.touchId = null
+        this.touchX = 0
+        this.touchY = 0
+
+        this.joystickThumb.style.left = '50%'
+        this.joystickThumb.style.top = '50%'
+    }
+
+    public getTouchMovement(): {x: number, y: number} {
+        return {
+            x: this.touchX,
+            y: this.touchY
+        }
+    }
+
     public destroy(): void {
         window.removeEventListener('keydown', this.onKeyDown)
         window.removeEventListener('keyup', this.onKeyUp)
@@ -69,6 +149,11 @@ export class InputManager {
         this.canvas.removeEventListener('mousedown', this.onMouseDown)
         window.removeEventListener('mouseup', this.onMouseUp)
         document.removeEventListener('mousemove', this.onMouseMove)
+
+        this.joystick.removeEventListener('pointerdown', this.onTouchStart)
+        window.removeEventListener('pointermove', this.onTouchMove)
+        window.removeEventListener('pointerup', this.onTouchEnd)
+        window.removeEventListener('pointercancel', this.onTouchEnd)
 
         this.keys.clear()
         this.buttons.clear()

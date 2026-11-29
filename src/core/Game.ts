@@ -44,6 +44,9 @@ export class Game {
             throw new Error('WebGL 2 is not supported')
         }
 
+        const joystick = document.getElementById('joystick')!
+        const joystickThumb = document.getElementById('joystick-thumb')!
+
         canvas.width = window.innerWidth
         canvas.height = window.innerHeight
 
@@ -64,7 +67,7 @@ export class Game {
 
         this.camera = new Camera(new Vector3(0, 0, 3), 70, this.gl.canvas.width / this.gl.canvas.height)
         this.model = new Matrix4()
-        this.input = new InputManager(canvas)
+        this.input = new InputManager(canvas, joystick, joystickThumb)
 
         canvas.addEventListener('click', () => {
             canvas.requestPointerLock()
@@ -113,7 +116,7 @@ export class Game {
         // this.texture.bind(this.atlas)
 
         this.dungeonRenderer.render()
-        if(Device.isAndroid()) {
+        if(Device.isMobile()) {
             gl.disable(gl.DEPTH_TEST)
             gl.disable(gl.CULL_FACE)
             this.font.drawText('Estas usando la version movil!', 10, 10, 2, 0, 1, 0.3)
@@ -150,24 +153,41 @@ export class Game {
 
         const right = new Vector3(-forward.z, 0, forward.x)
 
+        let moveForward = 0
+        let moveRight = 0
+
         const mouse = this.input.getMouseDelta()
 
         if(document.pointerLockElement === this.canvas) {
             this.camera.rotate(mouse.x, mouse.y)
         }
 
-        if(this.input.isKeyDown('KeyW')) {
-            this.camera.position.add(forward.clone().multiply(speed))
+        if(this.input.isKeyDown('KeyW')) 
+            moveForward += 1
+        
+        if(this.input.isKeyDown('KeyS')) 
+            moveForward -= 1
+        
+        if(this.input.isKeyDown('KeyA')) 
+            moveRight -= 1
+        
+        if(this.input.isKeyDown('KeyD')) 
+            moveRight += 1
+        
+        const touch = this.input.getTouchMovement()
+
+        moveRight += touch.x
+        moveForward -= touch.y
+
+        const length = Math.sqrt(moveForward * moveForward + moveRight * moveRight)
+        if(length > 1) {
+            moveForward /= length
+            moveRight /= length
         }
-        if(this.input.isKeyDown('KeyS')) {
-            this.camera.position.subtract(forward.clone().multiply(speed))
-        }
-        if(this.input.isKeyDown('KeyA')) {
-            this.camera.position.subtract(right.clone().multiply(speed))
-        }
-        if(this.input.isKeyDown('KeyD')) {
-            this.camera.position.add(right.clone().multiply(speed))
-        }
+
+        this.camera.position.add(forward.multiply(moveForward * speed))
+        this.camera.position.add(right.multiply(moveRight * speed))
+
         if(this.input.isKeyDown('Space')) {
             this.camera.position.y += speed
         }
