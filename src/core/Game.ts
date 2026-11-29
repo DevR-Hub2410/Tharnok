@@ -73,6 +73,10 @@ export class Game {
             canvas.requestPointerLock()
         })
 
+        window.addEventListener('resize', () => {
+            this.resize()
+        })
+
         this.dungeon = new Dungeon(10, 1, 10)
         this.dungeonRenderer = new DungeonRenderer(this.gl, this.dungeon, this.t, this.shader)
     }
@@ -130,6 +134,18 @@ export class Game {
         Cube.render(t, u0, v0, u1, v1) */
 
         this.shader.unbind()
+    }
+
+    private resize(): void {
+        const canvas = this.gl.canvas as HTMLCanvasElement
+        const dpr = Math.min(window.devicePixelRatio || 1, 2)
+
+        canvas.width = canvas.clientWidth * dpr
+        canvas.height = canvas.clientHeight * dpr
+
+        this.gl.viewport(0, 0, canvas.width, canvas.height)
+
+        this.camera.updateProjection(canvas.width / canvas.height)
     }
 
     private getSpriteUV(col: number, row: number) {
