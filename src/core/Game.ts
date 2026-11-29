@@ -173,10 +173,12 @@ export class Game {
         let moveRight = 0
 
         const mouse = this.input.getMouseDelta()
-
         if(document.pointerLockElement === this.canvas) {
             this.camera.rotate(mouse.x, mouse.y)
         }
+
+        const touchDelta = this.input.getTouchDelta()
+        this.camera.rotate(touchDelta.x, touchDelta.y)
 
         if(this.input.isKeyDown('KeyW')) 
             moveForward += 1

@@ -5,8 +5,12 @@ export class InputManager {
     public mouseX: number = 0
     public mouseY: number = 0
 
-    private touchX = 0
-    private touchY = 0
+    private touchX: number = 0
+    private touchY: number = 0
+    private touchDeltaX: number = 0
+    private touchDeltaY: number = 0
+
+    private isTouching: boolean = false
 
     private touchId: number | null = null
     private touchOrigin = {x: 0, y: 0}
@@ -32,6 +36,29 @@ export class InputManager {
         window.addEventListener('pointermove', this.onTouchMove)
         window.addEventListener('pointerup', this.onTouchEnd)
         window.addEventListener('pointercancel', this.onTouchEnd)
+
+        canvas.addEventListener('touchstart', (e) => {
+            if(e.target instanceof HTMLElement && e.target.closest('#joystick')) return
+
+            const touch = e.touches[0]!
+            this.touchX = touch.clientX
+            this.touchY = touch.clientY
+            this.isTouching = true
+        })
+
+        canvas.addEventListener('touchmove', (e) => {
+            if(!this.isTouching) return
+
+            const touch = e.touches[0]!
+            this.touchDeltaX += touch.clientX - this.touchX
+            this.touchDeltaY += touch.clientY - this.touchY
+            this.touchX = touch.clientX
+            this.touchY = touch.clientY
+        })
+
+        canvas.addEventListener('touchend', () => {
+            this.isTouching = false
+        })
     }
 
     private onKeyDown = (event: KeyboardEvent): void => {
@@ -139,6 +166,18 @@ export class InputManager {
             x: this.touchX,
             y: this.touchY
         }
+    }
+
+    public getTouchDelta(): {x: number, y: number} {
+        const delta = {
+            x: this.touchDeltaX,
+            y: this.touchDeltaY,
+        }
+
+        this.touchDeltaX = 0
+        this.touchDeltaY = 0
+
+        return delta
     }
 
     public destroy(): void {
