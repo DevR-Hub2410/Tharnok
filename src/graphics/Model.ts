@@ -15,26 +15,15 @@ export interface ModelBounds {
 export class Model {
     public vertices: ModelVertex[] = []
 
-    public render(t: Tessellator): void {
-        t.begin()
-        t.color(1.0, 1.0, 1.0, 1.0)
-
-        for(const vertex of this.vertices) {
-            const [x, y, z] = vertex.position
-            const [u, v] = vertex.uv
-            const [nx, ny, nz] = vertex.normal
-
-            t.vertexUV(x, y, z, nx, ny, nz, u, v)
-        }
-
-        t.end()
-    }
-
     public bounds: ModelBounds = {
         min: [0, 0, 0],
         max: [0, 0, 0],
         size: [0, 0, 0]
     }
+
+    public vao: WebGLVertexArrayObject | null = null
+    public vbo: WebGLBuffer | null = null
+    public vertexCount: number = 0
 
     public calculateBounds(): void {
         if(this.vertices.length === 0) return

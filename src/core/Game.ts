@@ -1,9 +1,6 @@
 import { ShaderProgram } from "../graphics/ShaderProgram.js"
 import { Tessellator } from "../graphics/Tessellator.js"
 import { GameLoop } from "./GameLoop.js"
-
-import vertexSource from "../../shaders/basic.vert?raw"
-import fragmentSource from "../../shaders/basic.frag?raw"
 import { Texture } from "../graphics/Texture.js"
 import { Camera } from "../graphics/Camera.js"
 import { Vector3 } from "../math/Vector3.js"
@@ -12,13 +9,20 @@ import type { Model } from "../graphics/Model.js"
 import { OBJLoader } from "../graphics/OBJLoader.js"
 import { WallTile } from "../dungeon/tile/WallTile.js"
 import { Dungeon } from "../dungeon/Dungeon.js"
-import { DungeonRenderer } from "../dungeon/DungeonRenderer.js"
 import { InputManager } from "../input/InputManager.js"
 import { Font } from "../graphics/Font.js"
 import { Device } from "../utils/Device.js"
+import { Renderer } from "../graphics/Renderer.js"
+
+import modelVertexSource from "../../shaders/model.vert?raw"
+import modelFragmentSource from "../../shaders/model.frag?raw"
+
+import guiFragmentSource from "../../shaders/gui.frag?raw"
+import guiVertexSource from "../../shaders/gui.vert?raw"
 
 export class Game {
     private gl: WebGL2RenderingContext
+    private renderer!: Renderer
     
     private camera: Camera
     private model: Matrix4
@@ -27,14 +31,14 @@ export class Game {
 
     private loop: GameLoop
     private t: Tessellator
-    private shader: ShaderProgram
+    private modelShader: ShaderProgram
+    private guiShader: ShaderProgram
     private texture: Texture
     private atlas: WebGLTexture | null = null
     private font!: Font
     private fontTexture: WebGLTexture | null = null
 
     private dungeon!: Dungeon
-    private dungeonRenderer!: DungeonRenderer
     private wallModel: Model | null = null
     private wallTexture: WebGLTexture | null = null
 
@@ -50,22 +54,15 @@ export class Game {
         canvas.width = window.innerWidth
         canvas.height = window.innerHeight
 
-        gl.enable(gl.DEPTH_TEST)
-
-        gl.enable(gl.CULL_FACE)
-        gl.cullFace(gl.BACK)
-        gl.frontFace(gl.CCW)
-        gl.enable(gl.BLEND)
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
-
         this.gl = gl
 
         this.loop = new GameLoop(this.tick, this.render)
-        this.shader = new ShaderProgram(gl, vertexSource, fragmentSource)
+        this.modelShader = new ShaderProgram(gl, modelVertexSource, modelFragmentSource)
+        this.guiShader = new ShaderProgram(gl, guiVertexSource, guiFragmentSource)
         this.t = new Tessellator(gl)
         this.texture = new Texture(gl)
 
-        this.camera = new Camera(new Vector3(0, 0, 3), 70, this.gl.canvas.width / this.gl.canvas.height)
+        this.camera = new Camera(new Vector3(10, 1.5, 10), 70, this.gl.canvas.width / this.gl.canvas.height)
         this.model = new Matrix4()
         this.input = new InputManager(canvas, joystick, joystickThumb)
 
@@ -78,7 +75,8 @@ export class Game {
         })
 
         this.dungeon = new Dungeon(10, 1, 10)
-        this.dungeonRenderer = new DungeonRenderer(this.gl, this.dungeon, this.t, this.shader)
+        this.renderer = new Renderer(gl, this.dungeon, this.modelShader)
+        this.resize()
     }
 
     public async start(): Promise<void> {
@@ -86,14 +84,21 @@ export class Game {
         this.fontTexture = await this.texture.loadTexture(`${import.meta.env.BASE_URL}textures/font.png`)
         this.wallModel = await OBJLoader.load(`${import.meta.env.BASE_URL}models/wall.obj`)
         this.wallTexture = await this.texture.loadTexture(`${import.meta.env.BASE_URL}textures/wall.png`)
-        new WallTile(this.wallModel!, this.wallTexture!)
-        this.font = new Font(this.gl, this.t, this.shader, this.fontTexture)
+        new WallTile(this.wallModel, this.wallTexture)
+        this.font = new Font(this.gl, this.t, this.guiShader, this.fontTexture)
         this.dungeon.generate()
+        this.renderer.setModel(this.wallModel)
         this.loop.start()
     }
 
     public stop(): void {
         this.loop.stop()
+
+        this.renderer.dispose()
+
+        this.modelShader.dispose()
+        this.guiShader.dispose()
+        this.texture.dispose()
     }
 
     private tick = (deltaTime: number): void => {
@@ -102,38 +107,32 @@ export class Game {
 
     private render = (): void => {
         const gl = this.gl
-        const t = this.t
-
-        gl.viewport(0, 0, this.canvas.width, this.canvas.height)
-        gl.clearColor(0.0, 0.0, 0.0, 1.0)
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 
         if(!this.atlas || !this.fontTexture) return
 
-        this.shader.bind()
-        this.shader.setMatrix4('uModel', this.model.elements)
-        this.shader.setMatrix4('uView', this.camera.getViewMatrix().elements)
-        this.shader.setMatrix4('uProjection', this.camera.getProjectionMatrix().elements)
-        this.shader.setBoolean('useLighting', true)
+        this.modelShader.bind()
+        this.modelShader.setMatrix4('uModel', this.model.elements)
+        this.modelShader.setMatrix4('uView', this.camera.getViewMatrix().elements)
+        this.modelShader.setMatrix4('uProjection', this.camera.getProjectionMatrix().elements)
+        this.modelShader.setBoolean('useLighting', true)
 
-        // gl.activeTexture(gl.TEXTURE0)
-        // this.texture.bind(this.atlas)
+        this.renderer.render()
 
-        this.dungeonRenderer.render()
+        gl.disable(gl.DEPTH_TEST)
+        gl.disable(gl.CULL_FACE)
+
+        this.guiShader.bind()
         if(Device.isMobile()) {
-            gl.disable(gl.DEPTH_TEST)
-            gl.disable(gl.CULL_FACE)
             this.font.drawText('Estas usando la version movil!', 10, 10, 2, 0, 1, 0.3)
             this.font.drawText('puede que tengas problemas', 10, 30, 2, 1, 1, 1)
             this.font.drawText('con la camara!', 10, 50, 2, 1, 1, 1)
-            gl.enable(gl.CULL_FACE)
-            gl.enable(gl.DEPTH_TEST)
         }
-        /* const {u0, v0, u1, v1} = this.getSpriteUV(0, 0)
 
-        Cube.render(t, u0, v0, u1, v1) */
+        this.guiShader.unbind()
+        gl.enable(gl.CULL_FACE)
+        gl.enable(gl.DEPTH_TEST)
 
-        this.shader.unbind()
+        this.modelShader.unbind()
     }
 
     private resize(): void {
@@ -143,7 +142,7 @@ export class Game {
         canvas.width = canvas.clientWidth * dpr
         canvas.height = canvas.clientHeight * dpr
 
-        this.gl.viewport(0, 0, canvas.width, canvas.height)
+        this.renderer.resize(canvas.width, canvas.height)
 
         this.camera.updateProjection(canvas.width / canvas.height)
     }

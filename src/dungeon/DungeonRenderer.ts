@@ -1,22 +1,23 @@
+import type { ModelRenderer } from "../graphics/ModelRenderer.js";
 import type { ShaderProgram } from "../graphics/ShaderProgram.js";
-import type { Tessellator } from "../graphics/Tessellator.js";
 import type { Dungeon } from "./Dungeon.js";
 import { Tile } from "./tile/Tile.js";
 
 export class DungeonRenderer {
     private dungeon: Dungeon
     private gl: WebGL2RenderingContext
-    private t: Tessellator
+    private modelRenderer: ModelRenderer
     private shader: ShaderProgram
 
-    constructor(gl: WebGL2RenderingContext, dungeon: Dungeon, t: Tessellator, shader: ShaderProgram) {
+    constructor(gl: WebGL2RenderingContext, dungeon: Dungeon, modelRenderer: ModelRenderer, shader: ShaderProgram) {
         this.gl = gl
         this.dungeon = dungeon
-        this.t = t
+        this.modelRenderer = modelRenderer
         this.shader = shader
     }
 
     public render(): void {
+        let renderedTiles = 0
         const NORTH = 0
         const EAST = Math.PI / 2
         const SOUTH = Math.PI
@@ -29,6 +30,8 @@ export class DungeonRenderer {
 
                     const tile = Tile.tiles[id]
                     if(!tile) continue
+
+                    renderedTiles++
 
                     let rotation = NORTH
 
@@ -54,9 +57,11 @@ export class DungeonRenderer {
                         rotation = WEST
                     }
 
-                    tile.render(this.gl, this.shader, this.t, x, y, z, rotation)
+                    tile.render(this.gl, this.shader, this.modelRenderer, x, y, z, rotation)
                 }
             }
         }
+
+        
     }
 }

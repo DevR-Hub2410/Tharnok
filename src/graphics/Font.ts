@@ -43,16 +43,12 @@ export class Font {
         const charHeight = Font.CHAR_HEIGHT * scale
 
         const projection = Matrix4.orthographic(0, this.gl.canvas.width, this.gl.canvas.height, 0, -1, 1)
-        this.shader.setMatrix4('uModel', new Matrix4().elements)
-        this.shader.setMatrix4('uView', new Matrix4().elements)
         this.shader.setMatrix4('uProjection', projection.elements)
 
         this.gl.activeTexture(this.gl.TEXTURE0)
         this.gl.bindTexture(this.gl.TEXTURE_2D, this.texture)
 
         this.shader.setInt('uTexture', 0)
-        this.shader.setBoolean('useTexture', true)
-        this.shader.setBoolean('useLighting', false)
 
         this.t.begin()
 

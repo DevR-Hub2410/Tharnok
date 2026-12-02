@@ -1,4 +1,5 @@
 import type { Model } from "../../graphics/Model.js"
+import type { ModelRenderer } from "../../graphics/ModelRenderer.js"
 import type { ShaderProgram } from "../../graphics/ShaderProgram.js"
 import type { Tessellator } from "../../graphics/Tessellator.js"
 import { Matrix4 } from "../../math/Matrix4.js"
@@ -19,9 +20,11 @@ export class Tile {
         this.texture = texture
 
         Tile.tiles[id] = this
+
+        console.log("Tile registered:", id, Tile.tiles[id])
     }
 
-    public render(gl: WebGL2RenderingContext, shader: ShaderProgram, t: Tessellator, x: number, y: number, z: number, rotation: number = 0) {
+    public render(gl: WebGL2RenderingContext, shader: ShaderProgram, modelRenderer: ModelRenderer,x: number, y: number, z: number, rotation: number = 0) {
         const bounds = this.model.bounds
 
         const sizeX = bounds.size[0]
@@ -53,6 +56,6 @@ export class Tile {
         shader.setInt('uTexture', 0)
         shader.setBoolean('useTexture', true)
 
-        this.model.render(t)
+        modelRenderer.render(this.model)
     }
 }

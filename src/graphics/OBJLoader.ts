@@ -1,5 +1,11 @@
 import { Model, type ModelVertex } from "./Model.js";
 
+interface FaceVertex {
+    position: number
+    uv: number
+    normal: number
+}
+
 export class OBJLoader {
     public static async load(path: string): Promise<Model> {
         const response = await fetch(path)
@@ -20,86 +26,81 @@ export class OBJLoader {
 
         const lines = source.split(/\r?\n/)
 
-        for(const line of lines) {
-            const parts = line.trim().split(/\s+/)
+        for(let lineNumber = 0; lineNumber < lines.length; lineNumber++) {
+            let line = lines[lineNumber]!.trim()
+            if(!line || line.startsWith('#')) continue
 
-            if(!parts[0] || parts[0].startsWith('#')) {
-                continue
+            const commentIndex = line.indexOf('#')
+            if(commentIndex !== -1) {
+                line = line.substring(0, commentIndex).trim()
             }
+            if(!line) continue
 
-            switch(parts[0]) {
+            const parts = line.split(/\s+/)
+            const command = parts[0]
+
+            switch(command) {
                 case 'v': {
-                    positions.push([Number(parts[1]), Number(parts[2]), Number(parts[3])])
+                    if(parts.length < 4) {
+                        throw new Error(`Invalid vertex at line: ${lineNumber + 1}`)
+                    }
+                    positions.push([this.parseNumber(parts[1]!, lineNumber), this.parseNumber(parts[2]!, lineNumber), this.parseNumber(parts[3]!, lineNumber)])
                     break
                 }
                 case 'vt': {
-                    texCoords.push([Number(parts[1]), Number(parts[2])])
+                    if(parts.length < 3) {
+                        throw new Error(`Invalid texture coordinates at line: ${lineNumber + 1}`)
+                    }
+                    texCoords.push([this.parseNumber(parts[1]!, lineNumber), this.parseNumber(parts[2]!, lineNumber)])
                     break
                 }
                 case 'vn': {
-                    normals.push([Number(parts[1]), Number(parts[2]), Number(parts[3])])
+                    if(parts.length < 4) {
+                        throw new Error(`Invalid normal at line: ${lineNumber + 1}`)
+                    }
+                    normals.push([this.parseNumber(parts[1]!, lineNumber), this.parseNumber(parts[2]!, lineNumber), this.parseNumber(parts[3]!, lineNumber)])
                     break
                 }
                 case 'f': {
-                    const face = parts.slice(1).map(value => {
-                        const indices = value.split('/')
-
-                        return {
-                            position: this.getIndex(indices[0]!, positions.length),
-                            uv: indices[1] ? this.getIndex(indices[1], texCoords.length) : -1,
-                            normal: indices[2] ? this.getIndex(indices[2], normals.length) : -1
-                        }
-                    })
+                    if(parts.length < 4) {
+                        throw new Error(`Invalid face at line: ${lineNumber + 1}`)
+                    }
+                    const face: FaceVertex[] = []
                     
-                    for(let i = 1; i < face.length - 1; i++) {
-                        const triangle = [face[0], face[i], face[i + 1]]
+                    for(let i = 1; i < parts.length; i++) {
+                        const indices = parts[i]!.split('/')
 
-                        const p0 = positions[triangle[0]!.position]
-                        const p1 = positions[triangle[1]!.position]
-                        const p2 = positions[triangle[2]!.position]
-
-                        const ax = p1![0]! - p0![0]!
-                        const ay = p1![1]! - p0![1]!
-                        const az = p1![2]! - p0![2]!
-
-                        const bx = p2![0]! - p0![0]!
-                        const by = p2![1]! - p0![1]!
-                        const bz = p2![2]! - p0![2]!
-
-                        let nx = ay * bz - az * by
-                        let ny = az * bx - ax * bz
-                        let nz = ax * by - ay * bx
-
-                        const length = Math.sqrt(nx * nx + ny * ny + nz * nz)
-
-                        if(length > 0) {
-                            nx /= length
-                            ny /= length
-                            nz /= length
-                        }
-                        for(const vertex of triangle) {
-                            const position = positions[vertex!.position]
-                            const uv = vertex!.uv >= 0 ? texCoords[vertex!.uv] : undefined
-                            const normal = vertex!.normal >= 0 ? normals[vertex!.normal] : [nx, ny, nz]
-
-                            if(!position) {
-                                throw new Error('Invalid OBJ position index')
-                            }
-
-                            if(!normal) {
-                                throw new Error('Invalid OBJ normal index')
-                            }
-
-                            const modelVertex: ModelVertex = {
-                                position: [position[0]!, position[1]!, position[2]!],
-                                uv: uv ? [uv[0]!, uv[1]!] : [0, 0],
-                                normal: [normal[0]!, normal[1]!, normal[2]!]
-                            }
-
-                            model.vertices.push(modelVertex)
-                        }
+                        face.push({position: this.getIndex(indices[0]!, positions.length, lineNumber), uv: indices[1] ? this.getIndex(indices[1], texCoords.length, lineNumber) : -1, normal: indices[2]! ? this.getIndex(indices[2], normals.length, lineNumber) : -1})
                     }
 
+                    const p0 = positions[face[0]!.position]!
+                    const p1 = positions[face[1]!.position]!
+                    const p2 = positions[face[2]!.position]!
+
+                    const ax = p1[0]! - p0[0]!
+                    const ay = p1[1]! - p0[1]!
+                    const az = p1[2]! - p0[2]!
+
+                    const bx = p2[0]! - p0[0]!
+                    const by = p2[1]! - p0[1]!
+                    const bz = p2[2]! - p0[2]!
+
+                    let nx = ay * bz - az * by
+                    let ny = az * bx - ax * bz
+                    let nz = ax * by - ay * bx
+
+                    const length = Math.sqrt(nx * nx + ny * ny + nz * nz)
+
+                    if(length > 0) {
+                        nx /= length
+                        ny /= length
+                        nz /= length
+                    }
+                    for(let i = 1; i < face.length - 1; i++) {
+                        this.addVertex(model, face[0]!, positions, texCoords, normals, nx, ny, nz)
+                        this.addVertex(model, face[i]!, positions, texCoords, normals, nx, ny, nz)
+                        this.addVertex(model, face[i + 1]!, positions, texCoords, normals, nx, ny, nz)
+                    }
                     break
                 }
             }
@@ -108,13 +109,40 @@ export class OBJLoader {
         return model
     }
 
-    private static getIndex(value: string, length: number): number {
-        const index = Number(value)
+    private static addVertex(model: Model, vertex: FaceVertex, positions: number[][], texCoords: number[][], normals: number[][], nx: number, ny: number, nz: number): void {
+        const position = positions[vertex.position]!
+        const uv = vertex.uv >= 0 ? texCoords[vertex.uv]! : undefined
+        const normal = vertex.normal >= 0 ? normals[vertex.normal]! : undefined
 
-        if(!Number.isInteger(index) || index === 0) {
-            throw new Error(`Invalid OBJ index: ${value}`)
+        const modelVertex: ModelVertex = {
+            position: [position[0]!, position[1]!, position[2]!],
+            uv: uv ? [uv[0]!, uv[1]!] : [0, 0],
+            normal: normal ? [normal[0]!, normal[1]!, normal[2]!] : [nx, ny, nz]
         }
 
-        return index > 0 ? index - 1 : length + index
+        model.vertices.push(modelVertex)
+    }
+
+    private static parseNumber(value: string, lineNumber: number): number {
+        const number = Number(value)
+        if(!Number.isFinite(number)) {
+            throw new Error(`Invalid number at line: ${lineNumber + 1}: ${value}`)
+        }
+
+        return number
+    }
+
+    private static getIndex(value: string, length: number, lineNumber: number): number {
+        const index = Number(value)
+        if(!Number.isInteger(index) || index === 0) {
+            throw new Error(`Invalid OBJ index at line: ${lineNumber + 1}: ${value}`)
+        }
+
+        const resolved = index > 0 ? index - 1 : length + index
+        if(resolved < 0 || resolved >= length) {
+            throw new Error(`OBJ index out of range at line: ${lineNumber + 1}: ${value}`)
+        }
+
+        return resolved
     }
 }
