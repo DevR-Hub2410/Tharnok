@@ -45,7 +45,6 @@ export class Renderer {
 
     public render(): void {
         this.clear()
-
         this.dungeonRenderer.render()
     }
 

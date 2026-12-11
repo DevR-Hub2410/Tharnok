@@ -11,6 +11,8 @@ uniform mat4 uProjection;
 out vec2 vTexCoords;
 out vec3 vNormal;
 
+out float vFogDistance;
+
 void main()
 {
     vTexCoords = aTexCoord;
@@ -19,5 +21,9 @@ void main()
         mat3(transpose(inverse(uModel))) * aNormal
     );
 
-    gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
+    vec4 worldPosition = uModel * vec4(aPosition, 1.0);
+    vec4 viewPosition = uView * worldPosition;
+    gl_Position = uProjection * viewPosition;
+
+    vFogDistance = length(viewPosition.xyz);
 }

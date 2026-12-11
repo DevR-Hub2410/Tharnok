@@ -64,6 +64,20 @@ export class ShaderProgram {
         this.gl.uniform1i(location, value)
     }
 
+    public setFloat(name: string, value: number): void {
+        const location = this.gl.getUniformLocation(this.program, name)
+        if(location === null) return
+
+        this.gl.uniform1f(location, value)
+    }
+
+    public setVector3(name: string, x: number, y: number, z: number): void {
+        const location = this.gl.getUniformLocation(this.program, name)
+        if(location === null) return
+
+        this.gl.uniform3f(location, x, y, z)
+    }
+
     public setBoolean(name: string, value: boolean): void {
         const location = this.gl.getUniformLocation(this.program, name)
         if(location === null) return

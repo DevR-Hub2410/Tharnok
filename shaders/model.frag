@@ -5,9 +5,14 @@ precision mediump float;
 in vec2 vTexCoords;
 in vec3 vNormal;
 
+in float vFogDistance;
+
 uniform sampler2D uTexture;
 uniform bool useTexture;
 uniform bool useLighting;
+uniform vec3 uFogColor;
+uniform float uFogStart;
+uniform float uFogEnd;
 
 out vec4 fragColor;
 
@@ -31,6 +36,9 @@ void main()
 
         color.rgb *= ambient + diffuse * 0.65;
     }
+
+    float fogFactor = smoothstep(uFogStart, uFogEnd, vFogDistance);
+    color.rgb = mix(color.rgb, uFogColor, fogFactor);
 
     fragColor = color;
 }

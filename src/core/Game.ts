@@ -19,6 +19,8 @@ import modelFragmentSource from "../../shaders/model.frag?raw"
 
 import guiFragmentSource from "../../shaders/gui.frag?raw"
 import guiVertexSource from "../../shaders/gui.vert?raw"
+import { FloorTile } from "../dungeon/tile/FloorTile.js"
+import { CeilingTile } from "../dungeon/tile/CeilingTile.js"
 
 export class Game {
     private gl: WebGL2RenderingContext
@@ -41,6 +43,8 @@ export class Game {
     private dungeon!: Dungeon
     private wallModel: Model | null = null
     private wallTexture: WebGLTexture | null = null
+    private floorModel: Model | null = null
+    private floorTexture: WebGLTexture | null = null
 
     constructor(private canvas: HTMLCanvasElement) {
         const gl = canvas.getContext('webgl2')
@@ -62,7 +66,7 @@ export class Game {
         this.t = new Tessellator(gl)
         this.texture = new Texture(gl)
 
-        this.camera = new Camera(new Vector3(10, 1.5, 10), 70, this.gl.canvas.width / this.gl.canvas.height)
+        this.camera = new Camera(new Vector3(5, 2, 2), 70, this.gl.canvas.width / this.gl.canvas.height)
         this.model = new Matrix4()
         this.input = new InputManager(canvas, joystick, joystickThumb)
 
@@ -82,12 +86,17 @@ export class Game {
     public async start(): Promise<void> {
         this.atlas = await this.texture.loadTexture(`${import.meta.env.BASE_URL}textures/gui.png`)
         this.fontTexture = await this.texture.loadTexture(`${import.meta.env.BASE_URL}textures/font.png`)
-        this.wallModel = await OBJLoader.load(`${import.meta.env.BASE_URL}models/wall.obj`)
-        this.wallTexture = await this.texture.loadTexture(`${import.meta.env.BASE_URL}textures/wall.png`)
+        this.floorModel = await OBJLoader.load(`${import.meta.env.BASE_URL}models/floor/floor.obj`)
+        this.floorTexture = await this.texture.loadTexture(`${import.meta.env.BASE_URL}models/floor/floor.png`)
+        this.wallModel = await OBJLoader.load(`${import.meta.env.BASE_URL}models/wall/wall.obj`)
+        this.wallTexture = await this.texture.loadTexture(`${import.meta.env.BASE_URL}models/wall/wall.png`)
         new WallTile(this.wallModel, this.wallTexture)
+        new CeilingTile(this.wallModel, this.wallTexture)
+        new FloorTile(this.floorModel, this.floorTexture)
         this.font = new Font(this.gl, this.t, this.guiShader, this.fontTexture)
         this.dungeon.generate()
         this.renderer.setModel(this.wallModel)
+        this.renderer.setModel(this.floorModel)
         this.loop.start()
     }
 
@@ -115,6 +124,9 @@ export class Game {
         this.modelShader.setMatrix4('uView', this.camera.getViewMatrix().elements)
         this.modelShader.setMatrix4('uProjection', this.camera.getProjectionMatrix().elements)
         this.modelShader.setBoolean('useLighting', true)
+        this.modelShader.setVector3('uFogColor', 0.0, 0.0, 0.0)
+        this.modelShader.setFloat('uFogStart', 0.0)
+        this.modelShader.setFloat('uFogEnd', 8.0)
 
         this.renderer.render()
 
